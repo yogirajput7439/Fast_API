@@ -1,117 +1,10 @@
-# from fastapi import FastAPI
-
-# app = FastAPI()
-
-# @app.get("/")
-# def home():
-#     return {
-#         "message": "Welcome to FastAPI",
-#         "developer": "Python Developer"
-#     }
-
-# @app.get("/about")
-# def about():
-#     return {
-#         "name": "FastAPI",
-#         "framework": "Python"
-#     }
-
-# # All the methods used in FastAPI
-
-# @app.get("/students")
-# def get_students():
-#     return {"message": "Get students"}
-
-# @app.post("/students")
-# def create_student():
-#     return {"message": "Student created"}
-
-# @app.put("/students/{student_id}")
-# def update_student(student_id: int):
-#     return {"message": f"Student {student_id} updated"}
-
-# @app.delete("/students/{student_id}")
-# def delete_student(student_id: int):
-#     return {"message": f"Student {student_id} deleted"}
-
-# # Data Validation using Pydantic
-
-# from fastapi import FastAPI, status
-# from pydantic import BaseModel, Field
-
-# app = FastAPI()
-
-# # class Student(BaseModel):
-# #     name: str = Field(min_lenght = 1, max_length = 30) # for the limit of the name, email, and all input
-# #     age: int = Field(gt =0, lt=100)
-# #     email: str 
-# #     course: str
-
-# # class Student(BaseModel):
-# #     name : str = Field(min_lenght= 1, max_length = 40)
-# #     age : int  = Field(gt =17, lt = 60)
-# #     email : str
-# #     course : str 
-# #     city : str
-
-# # @app.post("/students", status_code = status.HTTP_201_CREATED)
-# # def create_student(student: Student):
-
-# #     return {
-# #         "message": "Student created successfully",
-# #         "data": student
-# #     }
-
-
-
-# from fastapi import Depends
-# from database import engine, SessionLocal, Base
-
-# import models
-
-# app = FastAPI()
-
-# Base.metadata.create_all(bind = engine)
-
-# def get_db():
-#     db = SessionLocal()
-
-#     try:
-#         yield db
-#     finally:
-#         db.close()
-
-
-# from schemas import StudentCreate, StudentResponse
-# from sqlalchemy.orm import Session
-
-# @app.post("/students", response_model=StudentResponse, status_code=201)
-# def create_student(
-#     student: StudentCreate,
-#     db: Session = Depends(get_db)
-# ):
-#     new_student = models.Student(**student.model_dump())
-
-#     db.add(new_student)
-#     db.commit()
-#     db.refresh(new_student)
-
-#     return new_student
-
-# @app.get("/students", response_model=list[StudentResponse])
-# def get_students(db: Session = Depends(get_db)):
-
-#     students = db.query(models.Student).all()
-
-#     return students
-
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from database import Base, engine, get_db
 import models, schemas
-from security import hash_password
+from security import hash_password, verify_password, create_access_token
 
 app = FastAPI(title="JobSeeker API", version="1.0.0")
 
@@ -181,3 +74,41 @@ def get_user(user_id : int, db : Session = Depends(get_db)):
         )
 
     return user
+
+@app.post("/login")
+def login_user(
+    user : schemas.UserLogin,
+    db : Session = Depends(get_db)
+):
+    # find user by email 
+    existing_user = db.query(models.User).filter(
+        models.User.email == user.email
+    ).first()
+
+    if not existing_user or not verify_password(
+        user.password,
+        existing_user.password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Email Or Password"
+        )
+
+    # Generate JWT tokens
+    access_token = create_access_token(
+        data = {
+            "sub" : str(existing_user.id)
+        }
+    )
+
+    return {
+        "message" : "Login Successeful",
+        "Token" : access_token,
+        "user_id": existing_user.id,
+        "name" : existing_user.name,
+        "email" : existing_user.email,
+        "role" : existing_user.role
+    }
+
+# 0ec842c65b250fee35cd50a8b0fe7a144fca6ececd62a982552bd594045cfd05
+
