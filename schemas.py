@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 class UserCreate(BaseModel):
 
@@ -12,3 +12,36 @@ class UserCreate(BaseModel):
 class UserLogin(BaseModel):
     email : EmailStr
     password : str = Field(min_length= 8, max_length = 128)
+
+
+
+from datetime import datetime
+
+
+class JobCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=150)
+    company: str = Field(min_length=2, max_length=150)
+    description: str = Field(min_length=10)
+    location: str = Field(min_length=2, max_length=150)
+    salary: int | None = Field(default=None, gt=0)
+    job_type: str = Field(min_length=2, max_length=50)
+
+
+class JobResponse(JobCreate):
+    id: int
+    is_active: bool
+    created_at: datetime
+    created_by: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+class JobUpdate(BaseModel):
+    title: str = Field(min_length=2, max_length=150)
+    company: str = Field(min_length=2, max_length=150)
+    description: str = Field(min_length=10)
+    location: str = Field(min_length=2, max_length=150)
+    salary: int | None = Field(default=None, gt=0)
+    job_type: str = Field(min_length=2, max_length=50)
+    is_active: bool = True
+
+
