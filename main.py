@@ -136,3 +136,125 @@ def admin_dashboard(
         "Admin Name" : current_user.name,
         "Role" : current_user.role
     }
+
+from models import Job
+from dependencies import get_admin_user
+
+@app.post("/jobs", response_model=schemas.JobResponse, status_code=status.HTTP_201_CREATED)
+def create_job(
+    job: schemas.JobCreate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_admin_user)
+):
+    new_job = Job(
+        title=job.title,
+        company=job.company,
+        description=job.description,
+        location=job.location,
+        salary=job.salary,
+        job_type=job.job_type,
+        created_by=current_admin.id
+    )
+
+    db.add(new_job)
+    db.commit()
+    db.refresh(new_job)
+
+    return new_job
+
+
+@app.get("/jobs", response_model = list[schemas.JobResponse])
+def get_all_jobs(db : Session = Depends(get_db)):
+    
+    jobs = db.query(Job).filter(
+        Job.is_active == True
+    ).order_by(
+        Job.created_at.desc()
+    ).all()
+
+    return jobs
+
+
+@app.get("/jobs/{job_id}", response_model = schemas.JobResponse)
+def get_job_by_id(
+    job_id : int,
+    db : Session = Depends(get_db)
+):
+    job = db.query(Job).filter(
+        Job.id == job_id,
+        Job.is_active == True
+    ).first()
+
+    if job is None:
+        raise HTTPException(
+            status_code = status.HTTP_404_NOT_FOUND,
+            detail = "Jon Not Found"
+        )
+
+    return job
+
+
+@app.put("/jobs/{job_id}", response_model=schemas.JobResponse)
+def update_job(
+    job_id: int,
+    job_data: schemas.JobUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_admin_user)
+):
+    # 1. Find existing job
+    existing_job = db.query(Job).filter(
+        Job.id == job_id
+    ).first()
+
+    # 2. Check whether job exists
+    if existing_job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+
+    # 3. Update job fields
+    existing_job.title = job_data.title
+    existing_job.company = job_data.company
+    existing_job.description = job_data.description
+    existing_job.location = job_data.location
+    existing_job.salary = job_data.salary
+    existing_job.job_type = job_data.job_type
+    existing_job.is_active = job_data.is_active
+
+    # 4. Save changes
+    db.commit()
+    db.refresh(existing_job)
+
+    return existing_job
+
+
+# Delete the job using job id
+
+
+@app.delete("/jobs/{job_id}")
+def delete_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_admin_user)
+):
+    # 1. Find job
+    job = db.query(Job).filter(
+        Job.id == job_id
+    ).first()
+
+    # 2. Check if job exists
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+
+    # 3. Delete job
+    db.delete(job)
+    db.commit()
+
+    return {
+        "message": "Job deleted successfully",
+        "job_id": job_id
+    }
