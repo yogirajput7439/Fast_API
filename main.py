@@ -61,19 +61,20 @@ def register_user(
     }
 
 from models import User
+from dependencies import get_current_user
 
-@app.get("/user/{user_id}")
-def get_user(user_id : int, db : Session = Depends(get_db)):
+# @app.get("/user/{user_id}")
+# def get_user(user_id : int, db : Session = Depends(get_db)):
 
-    user = db.query(User).filter(User.id == user_id).first()
+#     user = db.query(User).filter(User.id == user_id).first()
 
-    if user is None:
-        raise HTTPException(
-            status_code = 404,
-            detail = "User Not Found"
-        )
+#     if user is None:
+#         raise HTTPException(
+#             status_code = 404,
+#             detail = "User Not Found"
+#         )
 
-    return user
+#     return user
 
 @app.post("/login")
 def login_user(
@@ -112,3 +113,26 @@ def login_user(
 
 # 0ec842c65b250fee35cd50a8b0fe7a144fca6ececd62a982552bd594045cfd05
 
+@app.get("/user/me")
+def get_my_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return {
+        "user_id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email,
+        "role": current_user.role
+    }
+
+from dependencies import get_admin_user
+
+@app.get("/admin/dashboard")
+def admin_dashboard(
+    current_user : User = Depends(get_admin_user)
+):
+    return {
+        "message" : "Welcome to Admin Dashboard",
+        "Admin ID" : current_user.id,
+        "Admin Name" : current_user.name,
+        "Role" : current_user.role
+    }
