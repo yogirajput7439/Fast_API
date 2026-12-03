@@ -258,3 +258,161 @@ def delete_job(
         "message": "Job deleted successfully",
         "job_id": job_id
     }
+
+
+from models import JobApplication
+
+@app.post(
+    "/jobs/{job_id}/apply",
+    response_model=schemas.JobApplicationResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def apply_for_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Only job seekers can apply
+    if current_user.role != "job_seeker":
+        raise HTTPException(
+            status_code=403,
+            detail="Only job seekers can apply for jobs"
+        )
+
+    # Check whether job exists and is active
+    job = db.query(models.Job).filter(
+        models.Job.id == job_id,
+        models.Job.is_active.is_(True)
+    ).first()
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not found or inactive"
+        )
+
+    # Check duplicate application
+    existing_application = db.query(JobApplication).filter(
+        JobApplication.user_id == current_user.id,
+        JobApplication.job_id == job_id
+    ).first()
+
+    if existing_application:
+        raise HTTPException(
+            status_code=409,
+            detail="You have already applied for this job"
+        )
+
+    # Create application
+    new_application = JobApplication(
+        user_id=current_user.id,
+        job_id=job_id
+    )
+
+    db.add(new_application)
+
+    try:
+        db.commit()
+        db.refresh(new_application)
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="You have already applied for this job"
+        )
+
+    return new_application
+
+from schemas import JobApplicationResponse
+@app.get(
+    "/applications/my",
+    response_model=list[schemas.MyApplicationResponse]
+)
+def get_my_applications(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    applications = (
+        db.query(
+            JobApplication.id,
+            JobApplication.job_id,
+            JobApplication.status,
+            JobApplication.applied_at,
+            models.Job.title.label("job_title"),
+            models.Job.company.label("company"),
+            models.Job.location.label("location"),
+            models.Job.salary.label("salary")
+        )
+        .join(
+            models.Job,
+            JobApplication.job_id == models.Job.id
+        )
+        .filter(JobApplication.user_id == current_user.id)
+        .order_by(JobApplication.applied_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": app.id,
+            "job_id": app.job_id,
+            "status": app.status,
+            "applied_at": app.applied_at,
+            "job_title": app.job_title,
+            "company": app.company,
+            "location": app.location,
+            "salary": app.salary
+        }
+        for app in applications
+    ]
+
+@app.get(
+    "/admin/jobs/{job_id}/applicants",
+    response_model=list[schemas.ApplicantResponse]
+)
+def get_job_applicants(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_admin_user)
+):
+    # Check whether job exists
+    job = db.query(models.Job).filter(
+        models.Job.id == job_id
+    ).first()
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not found"
+        )
+
+    # Fetch applicants with user details
+    applicants = (
+        db.query(
+            JobApplication.id.label("application_id"),
+            User.id.label("user_id"),
+            User.name.label("name"),
+            User.email.label("email"),
+            JobApplication.job_id,
+            JobApplication.status,
+            JobApplication.applied_at
+        )
+        .join(User, JobApplication.user_id == User.id)
+        .filter(JobApplication.job_id == job_id)
+        .order_by(JobApplication.applied_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "application_id": applicant.application_id,
+            "user_id": applicant.user_id,
+            "name": applicant.name,
+            "email": applicant.email,
+            "job_id": applicant.job_id,
+            "status": applicant.status,
+            "applied_at": applicant.applied_at
+        }
+        for applicant in applicants
+    ]
