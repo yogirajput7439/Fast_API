@@ -45,3 +45,38 @@ class JobUpdate(BaseModel):
     is_active: bool = True
 
 
+class JobApplicationCreate(BaseModel):
+    job_id: int = Field(gt=0)
+
+
+class JobApplicationResponse(BaseModel):
+    id: int
+    user_id: int
+    job_id: int
+    status: str
+    applied_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MyApplicationResponse(BaseModel):
+    id : int
+    job_id :int
+    status : str
+    applied_at :datetime
+
+    job_title :str
+    company : str
+    location : str
+    salary : int | None
+
+    model_config = ConfigDict(from_attributes = True)
+
+class ApplicantResponse(BaseModel):
+    application_id: int
+    user_id: int
+    name: str
+    email: EmailStr
+    job_id: int
+    status: str
+    applied_at: datetime
