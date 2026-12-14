@@ -26,6 +26,7 @@ SessionLocal = sessionmaker(
 
 Base = declarative_base()
 
+# CREATE A DATABASE SESSION
 
 def get_db():
     db = SessionLocal()
