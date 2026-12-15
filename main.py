@@ -188,7 +188,7 @@ def get_job_by_id(
     if job is None:
         raise HTTPException(
             status_code = status.HTTP_404_NOT_FOUND,
-            detail = "Jon Not Found"
+            detail = "Job Not Found"
         )
 
     return job
@@ -416,3 +416,39 @@ def get_job_applicants(
         }
         for applicant in applicants
     ]
+
+
+@app.patch("/applications/{application_id}/status")
+def update_application_status(
+    application_id: int,
+    status_data: schemas.ApplicationStatusUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_admin_user)
+):
+    # 1. Find application
+    application = db.query(models.JobApplication).filter(
+        models.JobApplication.id == application_id
+    ).first()
+
+    # 2. Check whether application exists
+    if application is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application not found"
+        )
+
+    # 3. Update application status
+    application.status = status_data.status
+
+    # 4. Save changes to PostgreSQL
+    db.commit()
+    db.refresh(application)
+
+    # 5. Return updated application
+    return {
+        "message": "Application status updated successfully",
+        "application_id": application.id,
+        "user_id": application.user_id,
+        "job_id": application.job_id,
+        "status": application.status
+    }
