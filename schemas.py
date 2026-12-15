@@ -80,3 +80,12 @@ class ApplicantResponse(BaseModel):
     job_id: int
     status: str
     applied_at: datetime
+
+class ApplicationStatusUpdate(BaseModel):
+    status: Literal[
+        "pending",
+        "reviewed",
+        "shortlisted",
+        "rejected",
+        "accepted"
+    ]
