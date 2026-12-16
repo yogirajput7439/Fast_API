@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, Query
+from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -8,7 +9,7 @@ from security import hash_password, verify_password, create_access_token
 
 app = FastAPI(title="JobSeeker API", version="1.0.0")
 
-Base.metadata.create_all(bind=engine)
+# Base.metadata.create_all(bind=engine)
 
 
 @app.get("/")
@@ -156,23 +157,79 @@ def create_job(
         created_by=current_admin.id
     )
 
-    db.add(new_job)
-    db.commit()
-    db.refresh(new_job)
+    
+    try:
+        db.add(new_job)
+        db.commit()
+        db.refresh(new_job)
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Unable to create job due to database conflict"
+        )
+
 
     return new_job
 
 
-@app.get("/jobs", response_model = list[schemas.JobResponse])
-def get_all_jobs(db : Session = Depends(get_db)):
-    
-    jobs = db.query(Job).filter(
+
+
+
+@app.get("/jobs", response_model=list[schemas.JobResponse])
+def get_all_jobs(
+    title: Optional[str] = None,
+    location: Optional[str] = None,
+    job_type: Optional[str] = None,
+    min_salary: Optional[int] = None,
+    max_salary: Optional[int] = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, ge=1, le=100),
+    db: Session = Depends(get_db)
+):
+
+    query = db.query(Job).filter(
         Job.is_active == True
-    ).order_by(
+    )
+
+    # Search by job title
+    if title:
+        query = query.filter(
+            Job.title.ilike(f"%{title}%")
+        )
+
+    # Filter by location
+    if location:
+        query = query.filter(
+            Job.location.ilike(f"%{location}%")
+        )
+
+    # Filter by job type
+    if job_type:
+        query = query.filter(
+            Job.job_type.ilike(f"%{job_type}%")
+        )
+
+    # Minimum salary
+    if min_salary is not None:
+        query = query.filter(
+            Job.salary >= min_salary
+        )
+
+    # Maximum salary
+    if max_salary is not None:
+        query = query.filter(
+            Job.salary <= max_salary
+        )
+
+    
+    jobs = query.order_by(
         Job.created_at.desc()
-    ).all()
+    ).offset(skip).limit(limit).all()
 
     return jobs
+
 
 
 @app.get("/jobs/{job_id}", response_model = schemas.JobResponse)
@@ -222,9 +279,18 @@ def update_job(
     existing_job.job_type = job_data.job_type
     existing_job.is_active = job_data.is_active
 
-    # 4. Save changes
-    db.commit()
-    db.refresh(existing_job)
+    
+    # 4. Save changes with error handling
+    try:
+        db.commit()
+        db.refresh(existing_job)
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Unable to update job due to database conflict"
+        )
 
     return existing_job
 
@@ -250,14 +316,24 @@ def delete_job(
             detail="Job not found"
         )
 
-    # 3. Delete job
-    db.delete(job)
-    db.commit()
+    
+    # Delete job with error handling
+    try:
+        db.delete(job)
+        db.commit()
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Unable to delete job due to database conflict"
+        )
 
     return {
         "message": "Job deleted successfully",
-        "job_id": job_id
+        "job_id": job.id
     }
+
 
 
 from models import JobApplication
