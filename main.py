@@ -6,8 +6,20 @@ from sqlalchemy.exc import IntegrityError
 from database import Base, engine, get_db
 import models, schemas
 from security import hash_password, verify_password, create_access_token
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func
 
 app = FastAPI(title="JobSeeker API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Base.metadata.create_all(bind=engine)
 
@@ -127,16 +139,35 @@ def get_my_profile(
 
 from dependencies import get_admin_user
 
+
 @app.get("/admin/dashboard")
 def admin_dashboard(
-    current_user : User = Depends(get_admin_user)
+    current_user: User = Depends(get_admin_user),
+    db: Session = Depends(get_db)
 ):
+    total_jobs = db.query(models.Job).count()
+
+    total_applications = db.query(models.JobApplication).count()
+
+    total_candidates = db.query(models.User).filter(
+        models.User.role == "job_seeker"
+    ).count()
+
+    pending_reviews = db.query(models.JobApplication).filter(
+        models.JobApplication.status == "pending"
+    ).count()
+
     return {
-        "message" : "Welcome to Admin Dashboard",
-        "Admin ID" : current_user.id,
-        "Admin Name" : current_user.name,
-        "Role" : current_user.role
+        "message": "Welcome to Admin Dashboard",
+        "Admin ID": current_user.id,
+        "Admin Name": current_user.name,
+        "Role": current_user.role,
+        "total_jobs": total_jobs,
+        "total_applications": total_applications,
+        "total_candidates": total_candidates,
+        "pending_reviews": pending_reviews
     }
+
 
 from models import Job
 from dependencies import get_admin_user

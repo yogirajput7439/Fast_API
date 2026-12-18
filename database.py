@@ -35,8 +35,8 @@ def get_db():
     finally:
         db.close()
 
-with engine.connect() as connection:
-    print("Database:", connection.engine.url.database)
-    print("Host:", connection.engine.url.host)
-    print("Port:", connection.engine.url.port)
-    print("URL:", connection.engine.url.render_as_string(hide_password=True))
+# with engine.connect() as connection:
+#     print("Database:", connection.engine.url.database)
+#     print("Host:", connection.engine.url.host)
+#     print("Port:", connection.engine.url.port)
+#     print("URL:", connection.engine.url.render_as_string(hide_password=True))

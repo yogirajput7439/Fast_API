@@ -1,4 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import Literal
+from typing import Optional
 
 class UserCreate(BaseModel):
 
@@ -23,7 +25,7 @@ class JobCreate(BaseModel):
     company: str = Field(min_length=2, max_length=150)
     description: str = Field(min_length=10)
     location: str = Field(min_length=2, max_length=150)
-    salary: int | None = Field(default=None, gt=0)
+    salary: Optional[int] = Field(default=None, gt=0)
     job_type: str = Field(min_length=2, max_length=50)
 
 
@@ -40,7 +42,7 @@ class JobUpdate(BaseModel):
     company: str = Field(min_length=2, max_length=150)
     description: str = Field(min_length=10)
     location: str = Field(min_length=2, max_length=150)
-    salary: int | None = Field(default=None, gt=0)
+    salary: Optional[int] = Field(default=None, gt=0)
     job_type: str = Field(min_length=2, max_length=50)
     is_active: bool = True
 
@@ -68,7 +70,7 @@ class MyApplicationResponse(BaseModel):
     job_title :str
     company : str
     location : str
-    salary : int | None
+    salary: Optional[int]
 
     model_config = ConfigDict(from_attributes = True)
 
@@ -80,3 +82,12 @@ class ApplicantResponse(BaseModel):
     job_id: int
     status: str
     applied_at: datetime
+
+class ApplicationStatusUpdate(BaseModel):
+    status: Literal[
+        "pending",
+        "reviewed",
+        "shortlisted",
+        "rejected",
+        "accepted"
+    ]
