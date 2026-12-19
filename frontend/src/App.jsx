@@ -5,6 +5,7 @@ import {
   Route,
   Link,
   useLocation,
+  useNavigate,
 } from 'react-router-dom'
 
 import Home from './pages/Home'
@@ -18,30 +19,67 @@ import './App.css'
 
 function AppLayout() {
   const location = useLocation()
+  const navigate = useNavigate()
 
-  const hideNavbar = [
-    '/login',
-    '/register',
-    '/dashboard',
-    '/admin',
-  ].includes(location.pathname)
+  // Get logged-in user
+  let user = null
+
+  try {
+    user = JSON.parse(localStorage.getItem('user'))
+  } catch {
+    user = null
+  }
+
+  const token = localStorage.getItem('access_token')
+  const isLoggedIn = Boolean(token && user)
+  const isAdmin = user?.role === 'admin'
+
+  // Logout
+  const handleLogout = () => {
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('user')
+
+    navigate('/')
+  }
 
   return (
     <>
-      {!hideNavbar && (
-        <nav className="navbar">
-          <h2>JobSeeker</h2>
+      <nav className="navbar">
+        <h2>
+          <Link to="/" className="navbar-brand">
+            JobSeeker
+          </Link>
+        </h2>
 
-          <div className="nav-links">
-            <Link to="/">Home</Link>
-            <Link to="/jobs">Find Jobs</Link>
-            <Link to="/login">Login</Link>
-            <Link to="/register" className="register-btn">
-              Register
-            </Link>
-          </div>
-        </nav>
-      )}
+        <div className="nav-links">
+          <Link to="/">Home</Link>
+          <Link to="/jobs">Find Jobs</Link>
+
+          {isLoggedIn ? (
+            <>
+              <Link to={isAdmin ? '/admin' : '/dashboard'}>
+                {isAdmin ? 'Admin Dashboard' : 'Dashboard'}
+              </Link>
+
+              <button
+                type="button"
+                className="logout-btn"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">Login</Link>
+
+              <Link to="/register" className="register-btn">
+                Register
+              </Link>
+            </>
+          )}
+        </div>
+      </nav>
 
       <Routes>
         <Route path="/" element={<Home />} />
